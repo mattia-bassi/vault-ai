@@ -1,0 +1,117 @@
+services:
+
+  tavolo:
+    image: redis:alpine
+    container_name: vault-tavolo
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+  engine_controller:
+    build: ./omini/engine_controller
+    container_name: vault-engine-controller
+    depends_on:
+      - tavolo
+    environment:
+      - REDIS_HOST=tavolo
+      - REDIS_PORT=6379
+      - SECURITY_LOG_PATH=/app/security_log.json
+    volumes:
+      - ./security_log.json:/app/security_log.json
+    restart: unless-stopped
+
+  archivista:
+    build: ./omini/archivista
+    container_name: vault-archivista
+    depends_on:
+      - tavolo
+      - engine_controller
+    environment:
+      - REDIS_HOST=tavolo
+      - REDIS_PORT=6379
+    restart: unless-stopped
+
+  dizionario:
+    build: ./omini/dizionario
+    container_name: vault-dizionario
+    depends_on:
+      - tavolo
+    environment:
+      - REDIS_HOST=tavolo
+      - REDIS_PORT=6379
+    volumes:
+      - ./omini/dizionario:/app
+    restart: unless-stopped
+
+  grammatica:
+    build: ./omini/grammatica
+    container_name: vault-grammatica
+    depends_on:
+      - tavolo
+    environment:
+      - REDIS_HOST=tavolo
+      - REDIS_PORT=6379
+    restart: unless-stopped
+
+  interprete:
+    build: ./omini/interprete
+    container_name: vault-interprete
+    depends_on:
+      - tavolo
+    environment:
+      - REDIS_HOST=tavolo
+      - REDIS_PORT=6379
+    restart: unless-stopped
+
+  ricerca:
+    build: ./omini/ricerca
+    container_name: vault-ricerca
+    depends_on:
+      - tavolo
+    environment:
+      - REDIS_HOST=tavolo
+      - REDIS_PORT=6379
+    volumes:
+      - ./indice:/indice
+    restart: unless-stopped
+
+  coordinatore:
+    build: ./omini/coordinatore
+    container_name: vault-coordinatore
+    depends_on:
+      - tavolo
+      - revisore_etico
+    environment:
+      - REDIS_HOST=tavolo
+      - REDIS_PORT=6379
+    restart: unless-stopped
+
+  revisore_etico:
+    build: ./omini/revisore_etico
+    container_name: vault-revisore-etico
+    depends_on:
+      - tavolo
+      - interprete
+    environment:
+      - REDIS_HOST=tavolo
+      - REDIS_PORT=6379
+      - SECURITY_LOG_PATH=/app/security_log.json
+    volumes:
+      - ./security_log.json:/app/security_log.json
+    restart: unless-stopped
+
+  contesto:
+    build: ./omini/contesto
+    container_name: vault-contesto
+    depends_on:
+      - tavolo
+    volumes:
+      - ./wiki:/wiki
+      - ./indice:/indice
+    profiles:
+      - indexing
+
+volumes:
+  redis-data:
